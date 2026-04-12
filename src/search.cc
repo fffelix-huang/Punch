@@ -226,7 +226,13 @@ Value Worker::Negamax(SearchStack* ss, int depth, Value alpha, Value beta) {
     }
   }
 
-  // 6. Quiescence Search
+  // 6. Check Extension
+  bool in_check = board_.InCheck();
+  if (in_check) {
+    ++depth;
+  }
+
+  // 7. Quiescence Search
   if (depth <= 0) {
     return QuiescenceSearch(ss, alpha, beta);
   }
@@ -251,10 +257,10 @@ Value Worker::Negamax(SearchStack* ss, int depth, Value alpha, Value beta) {
 
     bool is_capture = board_.IsCapture(m);
     bool is_quiet =
-        m.TypeOf() != MoveType::kPromotion && !is_capture && !board_.InCheck();
+        m.TypeOf() != MoveType::kPromotion && !is_capture && !in_check;
 
     if (!root_node) {
-      // 7. Late Move Pruning
+      // 8. Late Move Pruning
       if (depth <= 2 && is_quiet) {
         int lmp_threshold = 3 + 3 * depth * depth;
         if (move_count > lmp_threshold) {
@@ -262,7 +268,7 @@ Value Worker::Negamax(SearchStack* ss, int depth, Value alpha, Value beta) {
         }
       }
 
-      // 8. Futility Pruning
+      // 9. Futility Pruning
       if (move_count > 1 && non_pawn_materials > 0 && is_quiet) {
         Value futility_margin = 110 + depth * 70;
 
@@ -273,7 +279,7 @@ Value Worker::Negamax(SearchStack* ss, int depth, Value alpha, Value beta) {
       }
     }
 
-    // 9. Late Move Reduction
+    // 10. Late Move Reduction
     int reduction = 0;
     if (depth >= 3 && move_count > 1 && is_quiet) {
       reduction += depth / 5 + move_count / 10;
