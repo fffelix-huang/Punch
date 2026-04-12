@@ -228,6 +228,49 @@ Value Evaluate(const ChessBoard& board) {
       kMaxPhase;
   score += pesto_eval;
 
+  // Mobility Bonus
+  for (Color c : {us, ~us}) {
+    Bitboard opp_pawns = board.Pieces(PieceType::kPawn, ~c);
+    Bitboard opp_pawn_attacks = 0;
+    while (opp_pawns) {
+      opp_pawn_attacks |= attacks::GetPawnAttacks(PopLsb(opp_pawns), ~c);
+    }
+
+    Bitboard mobility_area = ~(board.Us(c) | opp_pawn_attacks);
+    Bitboard occ = board.Occupied();
+    Value mobility_bonus = 0;
+
+    for (PieceType pt : {PieceType::kKnight, PieceType::kBishop,
+                         PieceType::kRook, PieceType::kQueen}) {
+      Bitboard pieces = board.Pieces(pt, c);
+      while (pieces) {
+        Square sq = PopLsb(pieces);
+        Bitboard attacks_bb = 0;
+        switch (pt) {
+          case PieceType::kKnight:
+            attacks_bb = attacks::GetKnightAttacks(sq);
+            break;
+          case PieceType::kBishop:
+            attacks_bb = attacks::GetBishopAttacks(sq, occ);
+            break;
+          case PieceType::kRook:
+            attacks_bb = attacks::GetRookAttacks(sq, occ);
+            break;
+          case PieceType::kQueen:
+            attacks_bb = attacks::GetQueenAttacks(sq, occ);
+            break;
+          default:
+            break;
+        }
+        int count = PopCount(attacks_bb & mobility_area);
+        mobility_bonus += (count * (1000 - kPieceValue[pt])) / 300;
+      }
+    }
+
+    score += coeff * mobility_bonus;
+    coeff *= -1;
+  }
+
   // Passed Pawn Bonus
   for (Color c : {us, ~us}) {
     Bitboard us_pawns = board.Pieces(PieceType::kPawn, c);
